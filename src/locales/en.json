@@ -195,5 +195,7 @@
   "stats_top_visited": "Most Visited (Top 10)",
   "tab_stats": "Stats",
   "category_private": "Private category",
-  "category_make_private": "Make private"
+  "category_make_private": "Make private",
+  "submenu_private": "Private submenu",
+  "submenu_make_private": "Make submenu private"
 }

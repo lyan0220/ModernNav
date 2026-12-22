@@ -66,6 +66,10 @@ export function validateSubCategory(data: unknown): ValidationResult {
     };
   }
 
+  if (d.isPrivate !== undefined && typeof d.isPrivate !== "boolean") {
+    return { valid: false, message: "isPrivate must be a boolean" };
+  }
+
   if (!Array.isArray(d.items)) {
     return { valid: false, message: "Items must be an array" };
   }

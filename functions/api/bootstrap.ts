@@ -1,4 +1,5 @@
 import { BootstrapResponse } from "../../src/types";
+import { filterPublicCategories } from "../../src/utils/categoryVisibility";
 import { getJwtSecret, verify } from "./utils/authHelpers";
 import { migrateIfNeeded } from "./utils/migration";
 import {
@@ -46,9 +47,7 @@ export const onRequestGet = async ({ request, env }: { request: Request; env: En
     ]);
 
     const allCategories = categories.length > 0 ? categories : getDefaultCategories();
-    const visibleCategories = authenticated
-      ? allCategories
-      : allCategories.filter((c) => !c.isPrivate);
+    const visibleCategories = authenticated ? allCategories : filterPublicCategories(allCategories);
 
     const response: BootstrapResponse = {
       categories: visibleCategories,

@@ -14,6 +14,7 @@ interface SubRow {
   category_id: string;
   title: string;
   position: number;
+  is_private: number;
 }
 interface LinkRow {
   id: string;
@@ -74,7 +75,7 @@ export async function readAllCategories(db: D1): Promise<Category[]> {
       .all<CategoryRow>(),
     db
       .prepare(
-        "SELECT id, category_id, title, position FROM subcategories ORDER BY position ASC, id ASC"
+        "SELECT id, category_id, title, position, is_private FROM subcategories ORDER BY position ASC, id ASC"
       )
       .all<SubRow>(),
     db
@@ -114,6 +115,7 @@ export function rebuildCategories(
     const sub: SubCategory = {
       id: s.id,
       title: s.title,
+      ...(s.is_private ? { isPrivate: true } : {}),
       items: linksBySub.get(s.id) ?? [],
     };
     const arr = subsByCat.get(s.category_id);

@@ -47,6 +47,7 @@ export interface ContentEditorActions {
   handleAddCategory: () => void;
   handleUpdateCategoryTitle: (id: string) => void;
   setCategoryPrivacy: (catId: string, isPrivate: boolean) => void;
+  setSubCategoryPrivacy: (subId: string, isPrivate: boolean) => void;
   handleDeleteCategory: (id: string, name: string) => void;
   handleAddSubMenu: () => void;
   handleAddLinkDirectly: () => void;
@@ -192,6 +193,21 @@ export function useContentEditor(
 
   const setCategoryPrivacy = (catId: string, isPrivate: boolean) => {
     onUpdateCategories(categories.map((c) => (c.id === catId ? { ...c, isPrivate } : c)));
+  };
+
+  const setSubCategoryPrivacy = (subId: string, isPrivate: boolean) => {
+    onUpdateCategories(
+      categories.map((category) =>
+        category.id === selectedCategoryId
+          ? {
+              ...category,
+              subCategories: category.subCategories.map((subCategory) =>
+                subCategory.id === subId ? { ...subCategory, isPrivate } : subCategory
+              ),
+            }
+          : category
+      )
+    );
   };
 
   const handleDeleteCategory = (id: string, name: string) => {
@@ -414,6 +430,7 @@ export function useContentEditor(
       handleAddCategory,
       handleUpdateCategoryTitle,
       setCategoryPrivacy,
+      setSubCategoryPrivacy,
       handleDeleteCategory,
       handleAddSubMenu,
       handleAddLinkDirectly,

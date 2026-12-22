@@ -1,6 +1,6 @@
 export type D1 = D1Database;
 
-export const CURRENT_SCHEMA_VERSION = 3;
+export const CURRENT_SCHEMA_VERSION = 4;
 
 let schemaReady = false;
 
@@ -11,7 +11,7 @@ export async function ensureSchema(db: D1): Promise<void> {
     "CREATE TABLE IF NOT EXISTS categories (id TEXT PRIMARY KEY, title TEXT NOT NULL, position INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT (unixepoch()))"
   );
   await db.exec(
-    "CREATE TABLE IF NOT EXISTS subcategories (id TEXT PRIMARY KEY, category_id TEXT NOT NULL REFERENCES categories(id) ON DELETE CASCADE, title TEXT NOT NULL, position INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT (unixepoch()))"
+    "CREATE TABLE IF NOT EXISTS subcategories (id TEXT PRIMARY KEY, category_id TEXT NOT NULL REFERENCES categories(id) ON DELETE CASCADE, title TEXT NOT NULL, position INTEGER NOT NULL DEFAULT 0, is_private INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT (unixepoch()))"
   );
   await db.exec(
     "CREATE TABLE IF NOT EXISTS links (id TEXT PRIMARY KEY, subcategory_id TEXT NOT NULL REFERENCES subcategories(id) ON DELETE CASCADE, title TEXT NOT NULL, url TEXT NOT NULL, description TEXT, icon TEXT, position INTEGER NOT NULL DEFAULT 0, visit_count INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT (unixepoch()))"
@@ -24,6 +24,8 @@ export async function ensureSchema(db: D1): Promise<void> {
   await db.exec("CREATE INDEX IF NOT EXISTS idx_rl_window ON rate_limits(window_end)");
   // v3: private categories (visible only to authenticated sessions)
   await addColumnIfMissing(db, "categories", "is_private", "INTEGER NOT NULL DEFAULT 0");
+  // v4: private subcategories (visible only to authenticated sessions)
+  await addColumnIfMissing(db, "subcategories", "is_private", "INTEGER NOT NULL DEFAULT 0");
   schemaReady = true;
 }
 

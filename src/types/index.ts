@@ -10,6 +10,8 @@ export interface LinkItem {
 export interface SubCategory {
   id: string;
   title: string;
+  /** Login-only submenu: hidden from visitor bootstrap responses. */
+  isPrivate?: boolean;
   items: LinkItem[];
 }
 

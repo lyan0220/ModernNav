@@ -11,16 +11,16 @@ export async function writeAllCategories(db: D1, categories: Category[]): Promis
   categories.forEach((cat, ci) => {
     stmts.push(
       db
-        .prepare("INSERT INTO categories (id, title, position) VALUES (?, ?, ?)")
-        .bind(cat.id, cat.title, ci)
+        .prepare("INSERT INTO categories (id, title, position, is_private) VALUES (?, ?, ?, ?)")
+        .bind(cat.id, cat.title, ci, cat.isPrivate ? 1 : 0)
     );
     cat.subCategories?.forEach((sub, si) => {
       stmts.push(
         db
           .prepare(
-            "INSERT INTO subcategories (id, category_id, title, position) VALUES (?, ?, ?, ?)"
+            "INSERT INTO subcategories (id, category_id, title, position, is_private) VALUES (?, ?, ?, ?, ?)"
           )
-          .bind(sub.id, cat.id, sub.title, si)
+          .bind(sub.id, cat.id, sub.title, si, sub.isPrivate ? 1 : 0)
       );
       sub.items?.forEach((link, li) => {
         stmts.push(

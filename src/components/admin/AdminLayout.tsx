@@ -13,7 +13,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { storageService } from "../../services/storage";
 import { useLanguage } from "../../contexts/LanguageContext";
-import { useBootstrap, queryKeys } from "../../services/queries";
+import { useBootstrap, queryKeys, sanitizeBootstrapForVisitor } from "../../services/queries";
 import { DEFAULT_PREFS } from "../../constants/defaults";
 import { DEFAULT_BACKGROUND } from "../../services/storage";
 import { BackgroundLayer } from "../BackgroundLayer";
@@ -41,7 +41,11 @@ export const AdminLayout: React.FC = () => {
   const themeClass = isDark ? "theme-dark" : "theme-light";
 
   const handleLogout = async () => {
-    await storageService.logout();
+    try {
+      await storageService.logout();
+    } finally {
+      sanitizeBootstrapForVisitor(queryClient);
+    }
     // Drop the authenticated view: the refetch returns the visitor-filtered
     // tree without private categories.
     queryClient.invalidateQueries({ queryKey: queryKeys.bootstrap });

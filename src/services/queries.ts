@@ -6,6 +6,7 @@ import { notify } from "./notifications";
 import { translate } from "../contexts/LanguageContext";
 import { INITIAL_CATEGORIES } from "../constants";
 import { DEFAULT_PREFS, DEFAULT_BACKGROUND } from "../constants/defaults";
+import { filterPublicCategories } from "../utils/categoryVisibility";
 
 // --- QueryClient Singleton ---
 export const queryClient = new QueryClient({
@@ -33,6 +34,7 @@ export const queryKeys = {
 // --- LocalStorage Persistence (for offline-first) ---
 export const LS_KEYS = {
   CATEGORIES: "modernNav_categories",
+  AUTH_CATEGORIES: "modernNav_auth_categories",
   BACKGROUND: "modernNav_bg",
   PREFS: "modernNav_prefs",
 };
@@ -65,23 +67,48 @@ export function useBootstrap() {
     queryKey: queryKeys.bootstrap,
     queryFn: async () => {
       const data = await apiClient.request<BootstrapResponse>(`/api/bootstrap?_=${Date.now()}`);
-      writeLS(LS_KEYS.CATEGORIES, data.categories);
+      const authenticated = await apiClient.isAuthenticated();
+      const response = authenticated
+        ? data
+        : { ...data, categories: filterPublicCategories(data.categories) };
+      if (authenticated) {
+        writeLS(LS_KEYS.AUTH_CATEGORIES, data.categories);
+      } else {
+        localStorage.removeItem(LS_KEYS.AUTH_CATEGORIES);
+      }
+      writeLS(LS_KEYS.CATEGORIES, filterPublicCategories(response.categories));
       writeLS(LS_KEYS.BACKGROUND, data.background);
       writeLS(LS_KEYS.PREFS, data.prefs);
-      return data;
+      return response;
     },
     placeholderData: () => {
       const categories = readLS<Category[]>(LS_KEYS.CATEGORIES, INITIAL_CATEGORIES);
       const background = localStorage.getItem(LS_KEYS.BACKGROUND) || DEFAULT_BACKGROUND;
       const prefs = readLS<UserPreferences>(LS_KEYS.PREFS, DEFAULT_PREFS);
       return {
-        categories: Array.isArray(categories) ? categories : INITIAL_CATEGORIES,
+        categories: filterPublicCategories(
+          Array.isArray(categories) ? categories : INITIAL_CATEGORIES
+        ),
         background: typeof background === "string" ? background : DEFAULT_BACKGROUND,
         prefs: prefs && typeof prefs === "object" ? prefs : DEFAULT_PREFS,
         isDefaultCode: false,
       };
     },
   });
+}
+
+export function sanitizeBootstrapForVisitor(qc: QueryClient): void {
+  const cached = qc.getQueryData<BootstrapResponse>(queryKeys.bootstrap);
+  const storedCategories = readLS<Category[]>(LS_KEYS.CATEGORIES, INITIAL_CATEGORIES);
+  const categories = filterPublicCategories(
+    cached?.categories ?? (Array.isArray(storedCategories) ? storedCategories : INITIAL_CATEGORIES)
+  );
+
+  if (cached) {
+    qc.setQueryData<BootstrapResponse>(queryKeys.bootstrap, { ...cached, categories });
+  }
+  writeLS(LS_KEYS.CATEGORIES, categories);
+  localStorage.removeItem(LS_KEYS.AUTH_CATEGORIES);
 }
 
 // --- Shared mutation plumbing ---
@@ -136,7 +163,7 @@ export function useUpdateCategories() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (categories: Category[]) => {
-      writeLS(LS_KEYS.CATEGORIES, categories);
+      writeLS(LS_KEYS.CATEGORIES, filterPublicCategories(categories));
       if (await apiClient.isAuthenticated()) {
         const version = qc.getQueryData<BootstrapResponse>(queryKeys.bootstrap)?.dataVersion;
         return await apiClient.request<{ success: boolean; dataVersion?: number }>("/api/update", {
@@ -144,6 +171,7 @@ export function useUpdateCategories() {
           body: JSON.stringify({ type: "categories", data: categories, version }),
         });
       }
+      localStorage.removeItem(LS_KEYS.AUTH_CATEGORIES);
       return null;
     },
     onMutate: async (newCategories) => {
@@ -158,7 +186,12 @@ export function useUpdateCategories() {
       }
       return { prev, prevLSRaw };
     },
-    onSuccess: (res) => applyServerDataVersion(qc, res),
+    onSuccess: async (res, categories) => {
+      applyServerDataVersion(qc, res);
+      if (res && (await apiClient.isAuthenticated())) {
+        writeLS(LS_KEYS.AUTH_CATEGORIES, categories);
+      }
+    },
     onError: (error, _vars, ctx) => reportMutationError(qc, error, ctx, LS_KEYS.CATEGORIES),
   });
 }

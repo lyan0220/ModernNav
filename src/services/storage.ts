@@ -58,7 +58,10 @@ export const storageService = {
     const backup: BackupData = {
       version: CURRENT_BACKUP_VERSION,
       timestamp: Date.now(),
-      categories: readLS<Category[]>(LS_KEYS.CATEGORIES, INITIAL_CATEGORIES),
+      categories: readLS<Category[]>(
+        LS_KEYS.AUTH_CATEGORIES,
+        readLS<Category[]>(LS_KEYS.CATEGORIES, INITIAL_CATEGORIES)
+      ),
       background: localStorage.getItem(LS_KEYS.BACKGROUND) || DEFAULT_BACKGROUND,
       prefs: readLS<UserPreferences>(LS_KEYS.PREFS, DEFAULT_PREFS),
     };

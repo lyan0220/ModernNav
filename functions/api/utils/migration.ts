@@ -8,18 +8,20 @@ export async function migrateIfNeeded(db: D1): Promise<void> {
   const version = await getSchemaVersion(db);
   if (version >= CURRENT_SCHEMA_VERSION) return;
 
-  const legacy = await db
-    .prepare("SELECT value FROM config WHERE key = 'categories'")
-    .first<{ value: string }>();
+  if (version < 2) {
+    const legacy = await db
+      .prepare("SELECT value FROM config WHERE key = 'categories'")
+      .first<{ value: string }>();
 
-  if (legacy?.value) {
-    try {
-      const parsed = JSON.parse(legacy.value) as Category[];
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        await writeAllCategories(db, parsed);
+    if (legacy?.value) {
+      try {
+        const parsed = JSON.parse(legacy.value) as Category[];
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          await writeAllCategories(db, parsed);
+        }
+      } catch (e) {
+        console.error("v1->v2 migration: invalid legacy categories JSON, skipping", e);
       }
-    } catch (e) {
-      console.error("v1->v2 migration: invalid legacy categories JSON, skipping", e);
     }
   }
 

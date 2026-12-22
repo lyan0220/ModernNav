@@ -1,7 +1,8 @@
--- ModernNav D1 schema v3
+-- ModernNav D1 schema v4
 -- 关系化设计：解决整段 JSON 覆盖与 100KB 上限。
 -- 旧 schema 仅 config(key,value)。bootstrap 启动时检测 schema_version 自动迁移。
 -- v3: categories.is_private（登录可见的私密分类）；存量库由 ensureSchema 自动补列。
+-- v4: subcategories.is_private（登录可见的私密子菜单）；存量库由 ensureSchema 自动补列。
 
 CREATE TABLE IF NOT EXISTS config (
   key TEXT PRIMARY KEY,
@@ -21,6 +22,7 @@ CREATE TABLE IF NOT EXISTS subcategories (
   category_id TEXT NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
   title TEXT NOT NULL,
   position INTEGER NOT NULL DEFAULT 0,
+  is_private INTEGER NOT NULL DEFAULT 0,
   updated_at INTEGER NOT NULL DEFAULT (unixepoch())
 );
 
@@ -49,4 +51,4 @@ CREATE TABLE IF NOT EXISTS rate_limits (
 CREATE INDEX IF NOT EXISTS idx_rl_window ON rate_limits(window_end);
 
 INSERT OR IGNORE INTO config (key, value) VALUES ('auth_code', 'admin');
-INSERT OR IGNORE INTO config (key, value) VALUES ('schema_version', '2');
+INSERT OR IGNORE INTO config (key, value) VALUES ('schema_version', '4');

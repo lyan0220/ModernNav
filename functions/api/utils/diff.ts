@@ -25,12 +25,14 @@ interface SubRowInput {
   categoryId: string;
   title: string;
   position: number;
+  isPrivate: boolean;
 }
 interface SubUpdate {
   id: string;
   categoryId?: string;
   title?: string;
   position?: number;
+  isPrivate?: boolean;
 }
 interface LinkRowInput {
   id: string;
@@ -53,7 +55,7 @@ interface LinkUpdate {
 
 interface FlatState {
   cats: Map<string, { title: string; position: number; isPrivate: boolean }>;
-  subs: Map<string, { categoryId: string; title: string; position: number }>;
+  subs: Map<string, { categoryId: string; title: string; position: number; isPrivate: boolean }>;
   links: Map<
     string,
     {
@@ -69,7 +71,10 @@ interface FlatState {
 
 function flattenCategories(categories: Category[]): FlatState {
   const cats = new Map<string, { title: string; position: number; isPrivate: boolean }>();
-  const subs = new Map<string, { categoryId: string; title: string; position: number }>();
+  const subs = new Map<
+    string,
+    { categoryId: string; title: string; position: number; isPrivate: boolean }
+  >();
   const links = new Map<
     string,
     {
@@ -97,7 +102,12 @@ function flattenCategories(categories: Category[]): FlatState {
         console.warn(`flattenCategories: duplicate subcategory id "${sub.id}", skipping`);
         return;
       }
-      subs.set(sub.id, { categoryId: cat.id, title: sub.title, position: si });
+      subs.set(sub.id, {
+        categoryId: cat.id,
+        title: sub.title,
+        position: si,
+        isPrivate: !!sub.isPrivate,
+      });
       sub.items?.forEach((link, li) => {
         if (links.has(link.id)) {
           console.warn(`flattenCategories: duplicate link id "${link.id}", skipping`);
@@ -119,11 +129,21 @@ function flattenCategories(categories: Category[]): FlatState {
 }
 
 export function diffCategories(current: Category[], next: Category[]): CategoryDiff {
-  // An incoming tree without isPrivate (e.g. a pre-v3 backup import)
-  // inherits the current privacy instead of silently un-privatizing it.
+  // Legacy imports without privacy fields inherit stored values instead of
+  // silently making existing categories or subcategories public.
+  const currentSubPrivacy = new Map<string, boolean>();
+  current.forEach((category) =>
+    category.subCategories.forEach((subCategory) =>
+      currentSubPrivacy.set(subCategory.id, !!subCategory.isPrivate)
+    )
+  );
   const normalizedNext = next.map((cat) => ({
     ...cat,
     isPrivate: cat.isPrivate ?? current.find((c) => c.id === cat.id)?.isPrivate ?? false,
+    subCategories: cat.subCategories.map((subCategory) => ({
+      ...subCategory,
+      isPrivate: subCategory.isPrivate ?? currentSubPrivacy.get(subCategory.id) ?? false,
+    })),
   }));
   const cur = flattenCategories(current);
   const nxt = flattenCategories(normalizedNext);
@@ -176,12 +196,14 @@ export function diffCategories(current: Category[], next: Category[]): CategoryD
         categoryId: nextRow.categoryId,
         title: nextRow.title,
         position: nextRow.position,
+        isPrivate: nextRow.isPrivate,
       });
     } else {
       const update: SubUpdate = { id };
       if (curRow.categoryId !== nextRow.categoryId) update.categoryId = nextRow.categoryId;
       if (curRow.title !== nextRow.title) update.title = nextRow.title;
       if (curRow.position !== nextRow.position) update.position = nextRow.position;
+      if (curRow.isPrivate !== nextRow.isPrivate) update.isPrivate = nextRow.isPrivate;
       if (Object.keys(update).length > 1) subUpdates.push(update);
     }
   }
@@ -259,8 +281,10 @@ export async function applyCategoryDiff(db: D1, diff: CategoryDiff): Promise<voi
   for (const i of diff.subcategories.inserts) {
     stmts.push(
       db
-        .prepare("INSERT INTO subcategories (id, category_id, title, position) VALUES (?, ?, ?, ?)")
-        .bind(i.id, i.categoryId, i.title, i.position)
+        .prepare(
+          "INSERT INTO subcategories (id, category_id, title, position, is_private) VALUES (?, ?, ?, ?, ?)"
+        )
+        .bind(i.id, i.categoryId, i.title, i.position, i.isPrivate ? 1 : 0)
     );
   }
 
@@ -297,6 +321,10 @@ export async function applyCategoryDiff(db: D1, diff: CategoryDiff): Promise<voi
     if (u.position !== undefined) {
       sets.push("position = ?");
       binds.push(u.position);
+    }
+    if (u.isPrivate !== undefined) {
+      sets.push("is_private = ?");
+      binds.push(u.isPrivate ? 1 : 0);
     }
     binds.push(u.id);
     stmts.push(

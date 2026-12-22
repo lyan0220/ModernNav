@@ -7,6 +7,8 @@ import {
   Pencil,
   Trash2,
   X,
+  Lock,
+  Unlock,
   Link as LinkIcon,
   Search,
 } from "../../utils/icons";
@@ -55,6 +57,7 @@ export const SubcategoryPanel: React.FC<SubcategoryPanelProps> = ({
     handleAddLinkDirectly,
     handleDeleteSubMenu,
     handleUpdateSubMenuTitle,
+    setSubCategoryPrivacy,
     toggleSubMenu,
     openAddLink,
     openEditLink,
@@ -206,10 +209,34 @@ export const SubcategoryPanel: React.FC<SubcategoryPanelProps> = ({
                         <h4 className="font-bold text-primary text-sm flex items-center gap-2 tracking-tight">
                           <Folder size={14} className="text-[var(--theme-light)]" />
                           {sub.title}
+                          {sub.isPrivate && (
+                            <Lock
+                              size={12}
+                              className="text-[var(--theme-primary)] shrink-0"
+                              aria-label={t("submenu_private")}
+                            />
+                          )}
                         </h4>
                       )}
                     </div>
                     <div className="flex items-center gap-2 opacity-100 sm:opacity-60 sm:group-hover/header:opacity-100 transition-opacity">
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSubCategoryPrivacy(sub.id, !sub.isPrivate);
+                        }}
+                        title={sub.isPrivate ? t("submenu_private") : t("submenu_make_private")}
+                        aria-label={
+                          sub.isPrivate ? t("submenu_private") : t("submenu_make_private")
+                        }
+                        className={`p-1.5 rounded-md transition-colors ${
+                          sub.isPrivate
+                            ? "text-[var(--theme-primary)]"
+                            : "text-muted hover:text-primary"
+                        }`}
+                      >
+                        {sub.isPrivate ? <Lock size={13} /> : <Unlock size={13} />}
+                      </button>
                       <button
                         onClick={(e) => {
                           e.stopPropagation();

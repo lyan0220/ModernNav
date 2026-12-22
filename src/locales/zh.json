@@ -195,5 +195,7 @@
   "stats_top_visited": "最常访问（Top 10）",
   "tab_stats": "统计",
   "category_private": "私密分类",
-  "category_make_private": "设为私密"
+  "category_make_private": "设为私密",
+  "submenu_private": "私密子菜单",
+  "submenu_make_private": "设为私密子菜单"
 }
